@@ -71,6 +71,39 @@ class TeacherAttendanceTest extends TestCase
         $this->assertDatabaseCount('absensis', 0);
     }
 
+    public function test_admin_can_bulk_review_both_sessions_of_one_attendance_record(): void
+    {
+        $teacher = $this->userWith('guru', ['absen-masuk', 'absen-pulang']);
+        $admin = $this->userWith('admin', ['review-absensi-flagged']);
+        $this->setGeofence();
+        $this->actingAs($teacher, 'sanctum');
+
+        $payload = $this->attendanceCheckInPayload();
+        $this->postJson('/api/v1/teacher/attendance/check-in', $payload)->assertCreated();
+        $this->postJson('/api/v1/teacher/attendance/check-out', $payload)->assertOk();
+        $attendance = \\App\\Models\\Absensi::query()->where('user_id', $teacher->id)->firstOrFail();
+
+        $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/v1/admin/flagged-attendances/bulk-review', [
+                'decision' => 'APPROVED',
+                'note' => 'Bukti telah diperiksa.',
+                'items' => [
+                    ['id' => $attendance->id, 'session' => 'masuk'],
+                    ['id' => $attendance->id, 'session' => 'pulang'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('reviewed_count', 2);
+
+        $this->assertDatabaseHas('absensis', [
+            'id' => $attendance->id,
+            'status_verifikasi_masuk' => 'APPROVED',
+            'status_verifikasi_pulang' => 'APPROVED',
+            'approved_by' => $admin->id,
+            'catatan_admin' => 'Bukti telah diperiksa.',
+        ]);
+    }
+
     private function setGeofence(bool $strict = true): void
     {
         foreach ([
