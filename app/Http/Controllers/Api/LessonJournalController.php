@@ -68,7 +68,7 @@ class LessonJournalController extends Controller
      * Menyimpan atau memperbarui draft jurnal yang masih berlangsung.
      * Flow ini memastikan seluruh siswa kelas masuk dalam presensi dan data tidak dibuat secara parsial.
      */
-    public function store(Request $request, CycleScheduleService $cycles, KalenderJamPelajaranResolver $calendarResolver)
+    public function store(Request $request, CycleScheduleService $cycles, KalenderJamPelajaranResolver $calendarResolver, SchoolActivityService $activities)
     {
         abort_unless($request->user()->can('isi-ejurnal'), 403);
         $data = $request->validate([
@@ -83,6 +83,7 @@ class LessonJournalController extends Controller
         ]);
 
         $now = now(config('app.timezone'));
+        $activities->assertEnabled('journals', $now);
         $schedule = JadwalPelajaran::query()->with('kelas')->findOrFail($data['jadwal_pelajaran_id']);
         $this->authorizeSchedule($request, $schedule, $now, $cycles, $calendarResolver);
         $activeSubstitute = $this->activeSubstituteForSchedule($schedule, $now);
@@ -346,7 +347,7 @@ class LessonJournalController extends Controller
      * Proses finalisasi bertahap: validasi foto + GPS + geofence + waktu + kelengkapan daftar presensi.
      * Jika kondisi darurat, sistem memperbolehkan finalisasi lewat mode emergency dengan catatan penutupan.
      */
-    public function finalize(Request $request, JurnalMengajar $jurnalMengajar, CycleScheduleService $cycles, HaversineService $distance, KalenderJamPelajaranResolver $calendarResolver)
+    public function finalize(Request $request, JurnalMengajar $jurnalMengajar, CycleScheduleService $cycles, HaversineService $distance, KalenderJamPelajaranResolver $calendarResolver, SchoolActivityService $activities)
     {
         abort_unless($request->user()->can('isi-ejurnal'), 403);
         abort_unless(
@@ -376,6 +377,7 @@ class LessonJournalController extends Controller
         }
 
         $now = now(config('app.timezone'));
+        $activities->assertEnabled('journals', $now);
         $deadline = $jurnalMengajar->created_at->copy()->addHours(48);
         if ($now->greaterThan($deadline)) {
             DB::table('jurnal_mengajars')
@@ -483,6 +485,7 @@ class LessonJournalController extends Controller
         $user = $request->user();
         abort_unless($user->can('kelola-presensi-siswa'), 403);
         $journal = $presensiSiswa->jurnalMengajar()->with('jadwalPelajaran')->firstOrFail();
+        app(SchoolActivityService::class)->assertEnabled('journals', now(config('app.timezone')));
         $class = $journal->jadwalPelajaran->kelas_id;
         $isAdmin = $user->hasRole('admin');
         $isWali = DB::table('kelas')->where('id', $class)->where('wali_kelas_id', $user->id)->exists();
