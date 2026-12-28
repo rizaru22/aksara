@@ -23,9 +23,10 @@ class TeacherScheduleController extends Controller
      * Mengambil jadwal hari ini milik guru yang sedang login, termasuk status KBM, hari libur, siklus aktif, dan ketersediaan jurnal.
      * Data ini dipakai oleh dashboard untuk menampilkan tombol isi jurnal atau finalisasi dengan pesan yang tepat.
      */
-    public function today(Request $request, CycleScheduleService $cycles, ActiveAcademicYearService $academicYears, KalenderJamPelajaranResolver $calendarResolver)
+    public function today(Request $request, CycleScheduleService $cycles, ActiveAcademicYearService $academicYears, KalenderJamPelajaranResolver $calendarResolver, SchoolActivityService $activities)
     {
         $now = now(config('app.timezone'));
+        $activityStatus = $activities->statusForDate($now);
         $sync = $academicYears->consistency();
         if (! $sync['consistent']) {
             throw new ConflictHttpException('Tahun ajaran aktif belum konsisten. Hubungi Admin untuk memperbaiki sinkronisasi.');
@@ -70,7 +71,7 @@ class TeacherScheduleController extends Controller
             ->where('override_kbm', true)
             ->get();
 
-        $data = $schedules->map(function (JadwalPelajaran $schedule) use ($agendas, $now, $calendarResolver) {
+        $data = $schedules->map(function (JadwalPelajaran $schedule) use ($agendas, $now, $calendarResolver, $activityStatus) {
             $substituteRequest = PengajuanGuruPengganti::query()
                 ->where('jadwal_pelajaran_id', $schedule->id)
                 ->whereDate('tanggal', $now->toDateString())
@@ -128,8 +129,10 @@ class TeacherScheduleController extends Controller
             $hasJournal = $journalStatus !== null;
             $insideSession = $journalStartsAt && $scheduleEndsAt && ! $now->lt($journalStartsAt) && ! $now->gt($scheduleEndsAt);
             $insideFinalizationWindow = $finalizationStartsAt && $scheduleEndsAt && ! $now->lt($finalizationStartsAt) && ! $now->gt($scheduleEndsAt);
-            $canFillJournal = ! $timeResolutionError && ($hasOpenDraft || (! $hasJournal && $insideSession));
-            $availabilityMessage = $timeResolutionError
+            $canFillJournal = ! $activityStatus['journals_disabled'] && ! $timeResolutionError && ($hasOpenDraft || (! $hasJournal && $insideSession));
+            $availabilityMessage = $activityStatus['journals_disabled']
+                ? 'Jurnal mengajar dinonaktifkan: '.$activityStatus['journals_reason'].'.'
+                : ($timeResolutionError
                 ? 'Waktu jadwal belum dapat ditentukan: '.$timeResolutionError
                 : ($hasOpenDraft
                 ? 'Draf jurnal sudah tersimpan dan dapat diperbarui.'
@@ -142,9 +145,11 @@ class TeacherScheduleController extends Controller
                     }
                     : ($now->lt($journalStartsAt)
                         ? 'Draf jurnal dapat diisi mulai pukul '.$journalStartsAt->format('H:i').'.'
-                        : ($now->gt($scheduleEndsAt) ? 'Waktu pengisian draf berakhir pukul '.$scheduleEndsAt->format('H:i').'.' : null))));
-            $canFinalizeJournal = ! $timeResolutionError && ($hasOpenDraft || (! $hasJournal && $insideFinalizationWindow));
-            if ($timeResolutionError) {
+                        : ($now->gt($scheduleEndsAt) ? 'Waktu pengisian draf berakhir pukul '.$scheduleEndsAt->format('H:i').'.' : null)))));
+            $canFinalizeJournal = ! $activityStatus['journals_disabled'] && ! $timeResolutionError && ($hasOpenDraft || (! $hasJournal && $insideFinalizationWindow));
+            if ($activityStatus['journals_disabled']) {
+                $finalizationMessage = 'Jurnal mengajar dinonaktifkan: '.$activityStatus['journals_reason'].'.';
+            } elseif ($timeResolutionError) {
                 $finalizationMessage = 'Finalisasi tidak tersedia karena waktu jadwal belum dapat ditentukan.';
             } elseif ($hasOpenDraft) {
                 $finalizationMessage = $now->lt($finalizationStartsAt)
@@ -174,6 +179,7 @@ class TeacherScheduleController extends Controller
                 'siklus_minggu' => $cycle,
                 'agenda_override' => $agendas->pluck('nama_agenda'),
                 'hari_libur' => $holiday ? ['nama' => $holiday->nama, 'jenis' => $holiday->jenis] : null,
+                'activity_suspension' => $activityStatus,
             ],
         ]);
     }
