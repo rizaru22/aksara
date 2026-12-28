@@ -104,6 +104,21 @@ class SchoolActivitySuspensionTest extends TestCase
         $this->assertFalse($tomorrow['journals_disabled']);
     }
 
+    public function test_journal_workflow_is_rejected_during_a_journal_suspension(): void
+    {
+        SchoolActivitySuspension::query()->create([
+            'name' => 'Asesmen',
+            'starts_on' => now()->toDateString(),
+            'ends_on' => now()->toDateString(),
+            'disable_attendance' => false,
+            'disable_journals' => true,
+            'is_active' => true,
+        ]);
+
+        $this->expectException(ValidationException::class);
+        app(SchoolActivityService::class)->assertEnabled('journals', now());
+    }
+
     public function test_inactive_period_does_not_disable_school_activity(): void
     {
         SchoolActivitySuspension::query()->create([
