@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api;
+namespace App\Http\Controllers\Api;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\SchoolActivitySuspension;
-use Illuminate\\Http\\Request;
-use Illuminate\\Validation\\ValidationException;
+use App\Http\Controllers\Controller;
+use App\Models\SchoolActivitySuspension;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class SchoolActivitySuspensionController extends Controller
 {
