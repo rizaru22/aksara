@@ -410,6 +410,42 @@ class LessonJournalTransactionTest extends TestCase
             ->assertJsonPath('data.students.1.present_count', 2);
     }
 
+    public function test_admin_journal_monitoring_counts_students_from_current_class_placements(): void
+    {
+        [$teacher, $schedule, $students] = $this->prepareSession();
+        $journal = \\App\\Models\\JurnalMengajar::query()->create([
+            'user_id' => $teacher->id,
+            'jadwal_pelajaran_id' => $schedule->id,
+            'tanggal' => Carbon::now(config('app.timezone'))->toDateString(),
+            'materi_pembahasan' => 'Uji rekap penempatan siswa.',
+            'status_sesi' => 'draft',
+        ]);
+        $students->each(fn (Siswa $student) => $journal->presensiSiswas()->create([
+            'siswa_id' => $student->id,
+            'status' => 'HADIR',
+        ]));
+
+        $admin = User::query()->create([
+            'nama' => 'Admin Monitoring Penempatan',
+            'email' => 'admin.placement.monitoring@test.local',
+            'password' => 'test-password-123',
+        ]);
+        $adminRole = Role::query()->firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        $admin->assignRole($adminRole);
+
+        $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/journal-monitoring')
+            ->assertOk()
+            ->assertJsonPath('data.0.total_siswa', 2)
+            ->assertJsonPath('data.0.presensi_count', 2)
+            ->assertJsonPath('data.0.lengkap', true);
+
+        $this->getJson('/api/v1/admin/journal-monitoring/'.$journal->id)
+            ->assertOk()
+            ->assertJsonPath('data.total_siswa', 2)
+            ->assertJsonPath('data.lengkap', true);
+    }
+
     private function prepareSession(): array
     {
         $permission = Permission::query()->firstOrCreate(['name' => 'isi-ejurnal', 'guard_name' => 'web']);
