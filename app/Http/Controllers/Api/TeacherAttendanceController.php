@@ -537,7 +537,7 @@ class TeacherAttendanceController extends Controller
             'decision' => ['required', 'in:APPROVED,REJECTED'],
             'note' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
-            'items.*.id' => ['required', 'integer', 'distinct', 'exists:absensis,id'],
+            'items.*.id' => ['required', 'integer', 'exists:absensis,id'],
             'items.*.session' => ['required', 'in:masuk,pulang'],
         ]);
 
