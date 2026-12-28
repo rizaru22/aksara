@@ -76,7 +76,9 @@
             const dateFormatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
             const rows = items.map((item) => {
                 const date = dateFormatter.format(new Date(`${item.tanggal}T12:00:00+07:00`));
-                const attendanceDetail = item.status === 'LIBUR'
+                const attendanceDetail = item.status === 'NONAKTIF'
+                    ? `Presensi tidak diwajibkan: ${item.detail || 'periode nonaktif sekolah'}`
+                    : item.status === 'LIBUR'
                     ? item.jenis_libur === 'MINGGU'
                         ? 'Minggu'
                         : `${holidayTypes[item.jenis_libur] || 'Hari libur'}: ${item.detail}`
