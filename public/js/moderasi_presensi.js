@@ -31,6 +31,7 @@ window.createAksaraModeration = function ({ $, api, htmlSafe, setFeature, showTo
                     const time = item[`jam_${session}`] || '—';
                     const noteId = `review-note-${item.id}-${session}`;
                     return `<tr>
+                        <td><input class="form-check-input" type="checkbox" aria-label="Pilih presensi ${htmlSafe(item.user?.nama || '')} sesi ${label}" data-bulk-select data-attendance-id="${item.id}" data-attendance-session="${session}"></td>
                         <td>${attendanceRowNumber}</td>
                         <td>${htmlSafe(item.user?.nama || 'Nama tidak tersedia')}${item.user?.nip ? `<div class="small text-secondary">NIP ${htmlSafe(item.user.nip)}</div>` : ''}</td>
                         <td>${htmlSafe(item.tanggal || '—')}</td>
@@ -71,11 +72,63 @@ window.createAksaraModeration = function ({ $, api, htmlSafe, setFeature, showTo
             const modal = `<div class="modal fade" id="moderationPhotoModal" tabindex="-1" aria-labelledby="moderationPhotoTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"><div class="modal-header"><h2 class="modal-title h5" id="moderationPhotoTitle">Foto bukti</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button></div><div class="modal-body text-center"><img id="moderationPhotoImage" class="img-fluid rounded" alt="Foto bukti presensi" style="max-height:75vh;object-fit:contain"><div id="moderationPhotoLoading" class="text-secondary py-5" hidden>Memuat foto...</div></div></div></div></div>`;
 
             setFeature('Moderasi Presensi', `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><p class="small text-secondary mb-0">Tinjau presensi dan pengajuan koreksi guru.</p><button class="btn btn-outline-secondary btn-sm" type="button" data-refresh-moderation><i class="bi bi-arrow-clockwise"></i> Muat ulang</button></div>
+                <div class="border rounded p-3 mb-3 bg-light">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <strong>Moderasi massal</strong>
+                        <span class="small text-secondary" data-bulk-count>0 sesi dipilih</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 align-items-start">
+                        <textarea class="form-control form-control-sm" id="bulkModerationNote" rows="1" maxlength="2000" placeholder="Catatan admin untuk semua pilihan (opsional)" style="max-width:420px"></textarea>
+                        <button class="btn btn-success btn-sm" type="button" data-bulk-decision="APPROVED" disabled>Setujui pilihan</button>
+                        <button class="btn btn-outline-danger btn-sm" type="button" data-bulk-decision="REJECTED" disabled>Tolak pilihan</button>
+                    </div>
+                    <div class="small text-secondary mt-2">Pilih sesi presensi yang akan diproses. Keputusan massal hanya berlaku untuk sesi yang dipilih pada halaman ini.</div>
+                </div>
                 <h2 class="h5">Presensi menunggu verifikasi</h2>
-                <div class="table-responsive"><table class="table table-bordered table-hover align-middle"><thead class="table-light"><tr><th>No.</th><th>Guru</th><th>Tanggal</th><th>Sesi</th><th>Waktu</th><th>Status</th><th>Bukti</th><th>Aksi</th></tr></thead><tbody>${items.length && records ? records : '<tr><td colspan="8" class="text-center text-secondary py-3">Tidak ada presensi baru yang menunggu.</td></tr>'}</tbody></table></div>${attendancePagination}
+                <div class="table-responsive"><table class="table table-bordered table-hover align-middle"><thead class="table-light"><tr><th><input class="form-check-input" type="checkbox" data-bulk-select-all aria-label="Pilih semua presensi pada halaman ini"></th><th>No.</th><th>Guru</th><th>Tanggal</th><th>Sesi</th><th>Waktu</th><th>Status</th><th>Bukti</th><th>Aksi</th></tr></thead><tbody>${items.length && records ? records : '<tr><td colspan="9" class="text-center text-secondary py-3">Tidak ada presensi baru yang menunggu.</td></tr>'}</tbody></table></div>${attendancePagination}
                 <h2 class="h5 mt-4">Pengajuan koreksi dari guru</h2>
                 <div class="table-responsive"><table class="table table-bordered table-hover align-middle"><thead class="table-light"><tr><th>No.</th><th>Guru</th><th>Tanggal</th><th>Sesi</th><th>Waktu Tercatat</th><th>Alasan</th><th>Bukti</th><th>Aksi</th></tr></thead><tbody>${corrections.length ? correctionRows : '<tr><td colspan="8" class="text-center text-secondary py-3">Tidak ada pengajuan koreksi yang menunggu.</td></tr>'}</tbody></table></div>${correctionPagination}${modal}`);
 
+            const updateBulkControls = () => {
+                const selectedCount = document.querySelectorAll('[data-bulk-select]:checked').length;
+                const countLabel = document.querySelector('[data-bulk-count]');
+                if (countLabel) countLabel.textContent = `${selectedCount} sesi dipilih`;
+                document.querySelectorAll('[data-bulk-decision]').forEach((button) => { button.disabled = selectedCount === 0; });
+            };
+            document.querySelector('[data-bulk-select-all]')?.addEventListener('change', (event) => {
+                document.querySelectorAll('[data-bulk-select]').forEach((checkbox) => { checkbox.checked = event.target.checked; });
+                updateBulkControls();
+            });
+            document.querySelectorAll('[data-bulk-select]').forEach((checkbox) => checkbox.addEventListener('change', () => {
+                const all = document.querySelectorAll('[data-bulk-select]');
+                const checked = document.querySelectorAll('[data-bulk-select]:checked');
+                const selectAll = document.querySelector('[data-bulk-select-all]');
+                if (selectAll) selectAll.checked = all.length > 0 && all.length === checked.length;
+                updateBulkControls();
+            }));
+            document.querySelectorAll('[data-bulk-decision]').forEach((button) => button.addEventListener('click', async () => {
+                const selected = [...document.querySelectorAll('[data-bulk-select]:checked')].map((checkbox) => ({
+                    id: Number(checkbox.dataset.attendanceId),
+                    session: checkbox.dataset.attendanceSession,
+                }));
+                if (!selected.length) return;
+                const decision = button.dataset.bulkDecision;
+                const actionLabel = decision === 'APPROVED' ? 'menyetujui' : 'menolak';
+                if (!window.confirm(`Yakin ${actionLabel} ${selected.length} sesi presensi sekaligus?`)) return;
+                document.querySelectorAll('[data-bulk-decision]').forEach((control) => { control.disabled = true; });
+                try {
+                    const note = document.getElementById('bulkModerationNote')?.value.trim() || '';
+                    const result = await api('/api/v1/admin/flagged-attendances/bulk-review', {
+                        method: 'POST',
+                        body: { items: selected, decision, note },
+                    });
+                    showToast(result.message || 'Moderasi massal berhasil.');
+                    await openFlagged(currentPage, correctionCurrentPage);
+                } catch (error) {
+                    showToast(error.message || 'Moderasi massal gagal.');
+                    updateBulkControls();
+                }
+            }));
             document.querySelector('[data-refresh-moderation]')?.addEventListener('click', () => openFlagged(currentPage, correctionCurrentPage));
             document.querySelectorAll('[data-page]').forEach((button) => button.addEventListener('click', () => openFlagged(Number(button.dataset.page), correctionCurrentPage)));
             document.querySelectorAll('[data-correction-page]').forEach((button) => button.addEventListener('click', () => openFlagged(currentPage, Number(button.dataset.correctionPage))));
