@@ -22,7 +22,7 @@ use Throwable;
 
 class TeacherPushReminderService
 {
-    public function sendDueReminders(): array
+    public function sendDueReminders(SchoolActivityService $activities): array
     {
         if (! config('webpush.vapid.public_key') || ! config('webpush.vapid.private_key')) {
             return ['sent' => 0, 'skipped' => 'VAPID keys are not configured.'];
@@ -32,6 +32,8 @@ class TeacherPushReminderService
         if ($now->isSunday() || HariLibur::query()->whereDate('tanggal', $now->toDateString())->exists()) {
             return ['sent' => 0, 'skipped' => 'School holiday.'];
         }
+
+        $activityStatus = $activities->statusForDate($now);
 
         $recipients = User::query()
             ->role(['guru', 'tendik', 'admin', 'kepsek', 'kurikulum'])
@@ -56,12 +58,16 @@ class TeacherPushReminderService
         $sent = 0;
         $weekday = app(CycleScheduleService::class)->getHariIndo($now);
         $attendanceSchedule = JadwalPresensiHarian::query()->where('hari', $weekday)->first();
-        $this->sendAttendanceReminders($recipients, $onLeave, $attendanceSchedule, $now, $sent);
+        if (! $activityStatus['attendance_disabled']) {
+            $this->sendAttendanceReminders($recipients, $onLeave, $attendanceSchedule, $now, $sent);
+        }
 
         $teachingStaff = $recipients
             ->filter(fn (User $user) => $user->can('isi-ejurnal'))
             ->values();
-        $this->sendLessonReminders($teachingStaff, $onLeave, $weekday, $now, $sent);
+        if (! $activityStatus['journals_disabled']) {
+            $this->sendLessonReminders($teachingStaff, $onLeave, $weekday, $now, $sent);
+        }
 
         return ['sent' => $sent];
     }
