@@ -359,9 +359,11 @@ window.createAksaraAcademicData = function ({ $, api, htmlSafe, setFeature, setF
             for (const field of definition.fields) {
                 if (field.type === 'time' && values[field.name]) values[field.name] = values[field.name].slice(0, 5);
             }
-            delete values.jam_mulai;
-            delete values.jam_selesai;
-            delete values.mode_waktu;
+            if (resource === 'schedules') {
+                delete values.jam_mulai;
+                delete values.jam_selesai;
+                delete values.mode_waktu;
+            }
             if (values.siklus_minggu === '') values.siklus_minggu = null;
             if (values.wali_kelas_id === '') values.wali_kelas_id = null;
             if (values.tahun_ajaran_id === '') values.tahun_ajaran_id = null;
