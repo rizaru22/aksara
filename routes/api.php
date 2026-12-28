@@ -115,6 +115,10 @@ Route::middleware('auth:sanctum')->prefix('v1')->group(function (): void {
         Route::delete('/{user}', [AdminUserController::class, 'destroy']);
         Route::post('/{user}/password-reset', [PasswordResetController::class, 'adminRequest']);
     });
+    Route::get('/admin/activity-suspensions', [SchoolActivitySuspensionController::class, 'index']);
+    Route::post('/admin/activity-suspensions', [SchoolActivitySuspensionController::class, 'store']);
+    Route::patch('/admin/activity-suspensions/{schoolActivitySuspension}', [SchoolActivitySuspensionController::class, 'update']);
+    Route::delete('/admin/activity-suspensions/{schoolActivitySuspension}', [SchoolActivitySuspensionController::class, 'destroy']);
     Route::get('/admin/settings', [AdminSettingsController::class, 'index']);
     Route::put('/admin/settings', [AdminSettingsController::class, 'update']);
     Route::prefix('admin/holidays')->middleware('permission:kelola-agenda-sekolah')->group(function (): void {
