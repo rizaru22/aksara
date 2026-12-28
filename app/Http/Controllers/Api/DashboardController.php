@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\ActiveAcademicYearService;
 use App\Services\CycleScheduleService;
 use App\Services\KalenderJamPelajaranResolver;
+use App\Services\SchoolActivityService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class DashboardController extends Controller
 
         $now = now(config('app.timezone'));
         $date = $now->toDateString();
+        $activityStatus = app(SchoolActivityService::class)->statusForDate($now);
         $holiday = HariLibur::query()->whereDate('tanggal', $date)->first();
         if (! $holiday && $now->isSunday()) {
             $holiday = (object) ['nama' => 'Hari Minggu', 'jenis' => 'MINGGU'];
@@ -58,7 +60,7 @@ class DashboardController extends Controller
 
         $present = $notCheckedIn = $verificationPending = $rejected = [];
         $leave = $sick = $outsideDuty = [];
-        $attendanceChart = ['Hadir terverifikasi' => 0, 'Belum absen masuk' => 0, 'Menunggu verifikasi' => 0, 'Ditolak' => 0, 'Izin' => 0, 'Sakit' => 0, 'Dinas luar' => 0, 'Libur sekolah' => 0];
+        $attendanceChart = ['Hadir terverifikasi' => 0, 'Belum absen masuk' => 0, 'Menunggu verifikasi' => 0, 'Ditolak' => 0, 'Izin' => 0, 'Sakit' => 0, 'Dinas luar' => 0, 'Libur sekolah' => 0, 'Presensi dinonaktifkan' => 0];
         foreach ($teachers as $teacher) {
             $attendance = $attendanceByUser->get($teacher->id);
             $status = $attendance?->status_verifikasi_masuk;
@@ -85,6 +87,7 @@ class DashboardController extends Controller
             elseif ($isSick) $attendanceChart['Sakit']++;
             elseif ($isPermission) $attendanceChart['Izin']++;
             elseif ($holiday) $attendanceChart['Libur sekolah']++;
+            elseif ($activityStatus['attendance_disabled']) $attendanceChart['Presensi dinonaktifkan']++;
             else {
                 $notCheckedIn[] = $teacher;
                 $attendanceChart['Belum absen masuk']++;
@@ -96,7 +99,7 @@ class DashboardController extends Controller
         $yearConsistency = $academicYears->consistency();
         $currentSessions = collect();
         $meta = ['tahun_ajaran' => null, 'semester' => null, 'siklus_minggu' => null, 'hari' => $cycles->getHariIndo($now)];
-        if ($yearConsistency['consistent'] && ! $holiday) {
+        if ($yearConsistency['consistent'] && ! $holiday && ! $activityStatus['journals_disabled']) {
             $year = TahunAjaran::query()->where('is_active', true)->first();
             $semester = Setting::value('active_semester') ?: ($now->month >= 7 ? 'Ganjil' : 'Genap');
             $cycle = $cycles->getCurrentCycle($now, Setting::value('semester_start_date', config('aksara.academic.semester_start_date')));
@@ -164,6 +167,7 @@ class DashboardController extends Controller
             'data' => [
                 'date' => $date,
                 'holiday' => $holiday ? ['nama' => $holiday->nama, 'jenis' => $holiday->jenis] : null,
+                'activity_suspension' => $activityStatus,
                 'time' => $now->format('H:i:s'),
                 'teachers_total' => $teachers->count(),
                 'present_count' => count($present),

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\TeacherAttendanceRejectedNotification;
 use App\Notifications\TeacherAttendanceCorrectionResultNotification;
 use App\Services\HaversineService;
+use App\Services\SchoolActivityService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -61,9 +62,10 @@ class TeacherAttendanceController extends Controller
      * Mengembalikan status presensi hari ini, jadwal masuk, status hari libur, serta batas validasi GPS.
      * Data ini dipakai UI dashboard untuk menentukan apakah tombol absen masuk/pulang aktif.
      */
-    public function today(Request $request)
+    public function today(Request $request, SchoolActivityService $activities)
     {
         $now = now(config('app.timezone'));
+        $activityStatus = $activities->statusForDate($now);
         $attendance = Absensi::query()
             ->where('user_id', $request->user()->id)
             ->whereDate('tanggal', $now->toDateString())
@@ -75,7 +77,8 @@ class TeacherAttendanceController extends Controller
             $holiday = (object) ['nama' => 'Hari Minggu', 'jenis' => 'MINGGU'];
         }
         $checkInStart = $this->checkInStartAt($now);
-        $checkInAvailable = ! $holiday
+        $checkInAvailable = ! $activityStatus['attendance_disabled']
+            && ! $holiday
             && ! $approvedLeave
             && ! $attendance?->jam_masuk
             && $now->greaterThanOrEqualTo($checkInStart);
@@ -87,6 +90,7 @@ class TeacherAttendanceController extends Controller
                 'tanggal_selesai' => $approvedLeave->tanggal_selesai,
             ] : null,
             'holiday' => $holiday,
+            'activity_suspension' => $activityStatus,
             'check_in_available' => $checkInAvailable,
             'check_in_opens_at' => $checkInStart->format('H:i'),
             'check_in_seconds_until' => max(0, $checkInStart->getTimestamp() - $now->getTimestamp()),
@@ -110,6 +114,7 @@ class TeacherAttendanceController extends Controller
         ]);
 
         $now = now(config('app.timezone'));
+        app(SchoolActivityService::class)->assertEnabled('attendance', $now);
         $action = $validated['action'] ?? 'check-in';
         if ($this->holidayForDate($now) || $now->isSunday()) {
             throw ValidationException::withMessages(['location' => 'Presensi dinonaktifkan hari ini karena merupakan hari libur.']);
@@ -158,6 +163,7 @@ class TeacherAttendanceController extends Controller
         ]);
 
         $now = now(config('app.timezone'));
+        app(SchoolActivityService::class)->assertEnabled('attendance', $now);
         $geo = $this->geofence($distance, (float) $validated['latitude'], (float) $validated['longitude']);
         $strict = filter_var(Setting::value('is_geofence_strict', false), FILTER_VALIDATE_BOOLEAN);
         if (! $geo['within'] && $strict) {
@@ -237,6 +243,8 @@ class TeacherAttendanceController extends Controller
      */
     public function checkOut(Request $request, HaversineService $distance)
     {
+        $now = now(config('app.timezone'));
+        app(SchoolActivityService::class)->assertEnabled('attendance', $now);
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],

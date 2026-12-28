@@ -14,6 +14,7 @@ use App\Models\Setting;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use App\Services\KalenderJamPelajaranResolver;
+use App\Services\SchoolActivityService;
 use App\Notifications\TeacherReminderNotification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,8 @@ class TeacherPushReminderService
         if ($now->isSunday() || HariLibur::query()->whereDate('tanggal', $now->toDateString())->exists()) {
             return ['sent' => 0, 'skipped' => 'School holiday.'];
         }
+
+        $activityStatus = app(SchoolActivityService::class)->statusForDate($now);
 
         $recipients = User::query()
             ->role(['guru', 'tendik', 'admin', 'kepsek', 'kurikulum'])
@@ -56,12 +59,16 @@ class TeacherPushReminderService
         $sent = 0;
         $weekday = app(CycleScheduleService::class)->getHariIndo($now);
         $attendanceSchedule = JadwalPresensiHarian::query()->where('hari', $weekday)->first();
-        $this->sendAttendanceReminders($recipients, $onLeave, $attendanceSchedule, $now, $sent);
+        if (! $activityStatus['attendance_disabled']) {
+            $this->sendAttendanceReminders($recipients, $onLeave, $attendanceSchedule, $now, $sent);
+        }
 
         $teachingStaff = $recipients
             ->filter(fn (User $user) => $user->can('isi-ejurnal'))
             ->values();
-        $this->sendLessonReminders($teachingStaff, $onLeave, $weekday, $now, $sent);
+        if (! $activityStatus['journals_disabled']) {
+            $this->sendLessonReminders($teachingStaff, $onLeave, $weekday, $now, $sent);
+        }
 
         return ['sent' => $sent];
     }

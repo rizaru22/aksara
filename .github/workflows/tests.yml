@@ -30,8 +30,13 @@ jobs:
           mkdir -p database
           touch database/database.sqlite
 
-      - name: Check academic admin JavaScript syntax
-        run: node --check public/js/data_akademik.js
+      - name: Check JavaScript syntax
+        run: |
+          node --check public/js/data_akademik.js
+          node --check public/js/dashboard.js
+          node --check public/js/dashboard_admin.js
+          node --check public/js/presensi_guru.js
+          node --check public/js/laporan.js
       - name: Run test suite
         env:
           DB_CONNECTION: sqlite

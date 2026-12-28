@@ -24,6 +24,13 @@ window.createAksaraTeacherAttendance = function ({ $, api, showToast, setFeature
             if (secondsUntilCheckIn > 0 && secondsUntilCheckIn < 2147483) {
                 checkInWindowTimer = setTimeout(refreshAttendance, secondsUntilCheckIn * 1000 + 500);
             }
+            const suspension = result.activity_suspension;
+            if (suspension?.attendance_disabled) {
+                $('checkIn').disabled = true;
+                $('checkOut').disabled = true;
+                $('attendanceState').textContent = `Presensi dinonaktifkan: ${suspension.attendance_reason || 'periode nonaktif sekolah'}.`;
+                return;
+            }
             if (holiday) {
                 const holidayType = { NASIONAL: 'Libur nasional', CUTI_BERSAMA: 'Cuti bersama', SEKOLAH: 'Libur sekolah', MINGGU: 'Hari Minggu' }[holiday.jenis] || 'Hari libur';
                 $('checkIn').disabled = true;
