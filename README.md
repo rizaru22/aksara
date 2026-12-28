@@ -56,6 +56,13 @@ Untuk MySQL, isi `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB
 - Pengguna dapat melihat laporan presensinya sendiri. Admin dapat melihat rekap seluruh pengguna.
 - Presensi masuk/pulang membutuhkan foto dan lokasi; siapkan izin kamera dan lokasi pada perangkat.
 
+### Moderasi presensi dan koreksi
+
+- Admin atau pengguna dengan permission moderasi dapat meninjau presensi yang ditandai untuk verifikasi, melihat foto bukti, lalu menyetujui atau menolaknya.
+- Moderasi massal tersedia untuk beberapa sesi presensi sekaligus. Admin dapat memilih sesi satu per satu atau semua sesi pada halaman yang sedang dibuka, lalu memberi keputusan dan catatan yang sama.
+- Satu permintaan moderasi massal memproses maksimal 100 sesi secara atomik. Jika salah satu sesi tidak lagi menunggu verifikasi, seluruh batch dibatalkan agar hasilnya tidak parsial.
+- Guru dapat mengajukan koreksi presensi beserta alasan dan bukti pendukung. Pengajuan ditinjau melalui modul moderasi yang sama.
+
 ### Pengajuan izin dan dinas luar
 
 - Pengguna dengan permission pengajuan dapat mengirim permohonan cuti/izin atau dinas luar untuk rentang tanggal tertentu dan melampirkan PDF/JPG/PNG.
@@ -72,10 +79,17 @@ Untuk MySQL, isi `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB
 - Wali kelas yang berizin dapat mengoreksi presensi siswa pada sesi kelas yang dipimpinnya.
 - Agenda sekolah dapat menandai KBM sebagai ditangguhkan/override; jadwal yang terdampak tidak ditawarkan untuk pengisian jurnal.
 
+- Guru utama dapat mengajukan guru pengganti untuk sesi jadwal tertentu, memantau status pengajuan, dan memperbarui pengajuan yang masih relevan. Admin, kepala sekolah, atau kurikulum yang berwenang dapat menyetujui atau menolak pengajuan.
+- Wali kelas memiliki tampilan khusus untuk melihat kelas perwaliannya pada tahun ajaran aktif, daftar siswa, jadwal, dan rekap presensi siswa per bulan. Akses dibatasi pada kelas yang ditugaskan kepadanya.
+
 ### Pengumuman, agenda, dan notifikasi
 
 - Dashboard menampilkan pengumuman/agenda sekolah yang masih berlaku.
 - Kalender hari libur sekolah dapat dilihat pengguna dan dikelola oleh pemegang permission agenda sekolah.
+
+- Admin dapat membuat beberapa **periode penonaktifan aktivitas sekolah** dengan rentang tanggal inklusif, misalnya libur semester atau masa setelah asesmen. Setiap periode dapat menonaktifkan presensi guru, jurnal mengajar, atau keduanya secara terpisah.
+- Periode dapat diaktifkan, dinonaktifkan, diubah, atau dihapus. Periode yang sudah berakhir tidak lagi berpengaruh; jika beberapa periode bertumpang tindih, aktivitas tetap nonaktif selama setidaknya satu periode aktif menonaktifkannya.
+- Saat penonaktifan berlaku, backend menolak operasi presensi atau jurnal terkait dan pengingat push untuk aktivitas tersebut tidak dikirim. Laporan presensi menampilkan status `NONAKTIF` pada tanggal yang dinonaktifkan, bukan menganggapnya sebagai alpha.
 - Pengguna dengan salah satu dari lima role dapat mengaktifkan atau menonaktifkan browser push pada perangkatnya.
 - Guru, tendik, admin, kurikulum, dan kepala sekolah dapat menerima pengingat presensi masuk/pulang. Pengingat jurnal dan foto kegiatan dikirim kepada pengguna yang memiliki izin jurnal dan jadwal mengajar.
 - Pengingat terjadwal meliputi: 10 menit sebelum batas absen masuk, saat batas akhir absen pulang, 15 menit setelah pelajaran dimulai bila jurnal belum dibuat, dan 5 menit sebelum pelajaran berakhir bila foto kegiatan belum diunggah.
@@ -91,6 +105,10 @@ Untuk MySQL, isi `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB
 - Laporan harian, mingguan, dan bulanan dapat dicetak atau disimpan menjadi PDF melalui dialog cetak browser.
 - Data kelas/jurnal hanya mencakup jadwal mengajar; rekap kehadiran berlaku untuk seluruh pengguna pada roster aplikasi.
 
+- Monitoring E-Journal menyediakan daftar dan detail jurnal, status draft/finalisasi/susulan/kedaluwarsa, kelengkapan presensi siswa, serta tindakan administratif yang tersedia bagi pengguna berwenang.
+- Rekap materi jurnal menggabungkan materi pelajaran yang dipilih dengan materi pembahasan yang ditulis pada jurnal, dengan filter guru, mata pelajaran, kelas, dan semester pada tahun ajaran aktif.
+- Laporan presensi siswa dapat ditinjau melalui laporan administrasi dan tampilan wali kelas. Data presensi siswa bersumber dari sesi jurnal mengajar.
+
 ### Data akademik dan pengaturan sekolah
 
 - Data yang dapat dikelola meliputi tahun ajaran, kelas, siswa, mata pelajaran, materi, jadwal, dan agenda sekolah.
@@ -98,6 +116,10 @@ Untuk MySQL, isi `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB
 - Impor divalidasi per batch, maksimal 2.000 baris per file. Baris siswa mengacu pada nama kelas yang sudah ada; materi mengacu pada kode mata pelajaran; jadwal mengacu pada label tahun ajaran, NIP guru, nama kelas, dan kode mata pelajaran.
 - Pengaturan sekolah mencakup koordinat/radius geofence, verifikasi lokasi, mode geofence, semester aktif, batas presensi, dan jadwal presensi harian.
 - Tahun ajaran aktif disimpan pada data akademik dan disinkronkan dengan `settings.active_tahun_ajaran`.
+
+- Penempatan siswa dikelola per kelas dan tahun ajaran melalui riwayat penempatan. Siswa dapat dipindahkan/promosi ke kelas berikutnya atau diarsipkan tanpa mengandalkan kolom kelas langsung pada data siswa.
+- Kalender jam pelajaran mengatur periode/semester dan siklus minggu aktif; periode dapat diimpor dari template yang disediakan dan kalender yang sesuai dapat diaktifkan.
+- Impor data siswa mendukung data penempatan rombongan belajar dari Dapodik selain template impor akademik standar.
 
 ## Konfigurasi penting
 
