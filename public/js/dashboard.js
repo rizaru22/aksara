@@ -1609,6 +1609,7 @@ renderStudentPage();
     // Memuat form pengaturan sekolah untuk geofence, GPS, semester aktif, dan jam presensi harian.
     async function openSettings() {
         const result = await api('/api/v1/admin/settings');
+        const suspensionResult = await api('/api/v1/admin/activity-suspensions');
         const settings = Object.fromEntries((result.data || []).map((setting) => [setting.key, setting.value]));
         const fields = [
             ['geofence_latitude', 'Latitude sekolah', 'number'], ['geofence_longitude', 'Longitude sekolah', 'number'],
@@ -1619,8 +1620,9 @@ renderStudentPage();
             ['school_name', 'Nama sekolah', 'text'], ['is_geofence_strict', 'Mode strict geofence', 'select'],
         ];
         const attendanceSchedule = result.attendance_schedule || [];
+        const suspensionRows = (suspensionResult.data || []).map((item) => `<article class="list-group-item"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div><strong>${htmlSafe(item.name)}</strong><div class="small text-secondary">${htmlSafe(item.starts_on)} – ${htmlSafe(item.ends_on)}</div><div class="small mt-1">${item.disable_attendance ? '<span class="badge text-bg-primary me-1">Presensi nonaktif</span>' : ''}${item.disable_journals ? '<span class="badge text-bg-info me-1">Jurnal nonaktif</span>' : ''}<span class="badge ${item.is_active ? 'text-bg-success' : 'text-bg-secondary'}">${item.is_active ? 'Aktif' : 'Dinonaktifkan'}</span></div>${item.description ? `<p class="small text-secondary mb-0 mt-1">${htmlSafe(item.description)}</p>` : ''}</div><div class="btn-group btn-group-sm"><button type="button" class="btn btn-outline-primary" data-suspension-edit="${item.id}">Ubah</button><button type="button" class="btn btn-outline-secondary" data-suspension-toggle="${item.id}" data-active="${item.is_active ? '1' : '0}">${item.is_active ? 'Nonaktifkan' : 'Aktifkan'}</button><button type="button" class="btn btn-outline-danger" data-suspension-delete="${item.id}">Hapus</button></div></div></article>`).join('');
         const scheduleRows = attendanceSchedule.map((schedule) => `<tr><th scope="row" class="align-middle">${htmlSafe(schedule.hari)}</th><td><input class="form-control" type="time" name="attendance_jam_masuk_mulai[${htmlSafe(schedule.hari)}]" value="${htmlSafe(schedule.jam_masuk_mulai || '')}" aria-label="Awal absen masuk ${htmlSafe(schedule.hari)}"></td><td><input class="form-control" type="time" name="attendance_jam_masuk_akhir[${htmlSafe(schedule.hari)}]" value="${htmlSafe(schedule.jam_masuk_akhir)}" required aria-label="Batas terlambat masuk ${htmlSafe(schedule.hari)}"></td><td><input class="form-control" type="time" name="attendance_jam_pulang_mulai[${htmlSafe(schedule.hari)}]" value="${htmlSafe(schedule.jam_pulang_mulai || '')}" aria-label="Awal absen pulang ${htmlSafe(schedule.hari)}"></td><td><input class="form-control" type="time" name="attendance_jam_pulang_akhir[${htmlSafe(schedule.hari)}]" value="${htmlSafe(schedule.jam_pulang_akhir || '')}" aria-label="Batas akhir absen pulang ${htmlSafe(schedule.hari)}"></td></tr>`).join('');
-        setFeature('Pengaturan Sekolah', `<form class="admin-form" id="settingsForm" novalidate><div id="settingsFeedback" class="alert d-none" role="alert" aria-live="polite"></div><div class="row g-3 admin-form-grid">${fields.map(([key, label, type]) => `<div class="col-sm-12"><label class="form-label">${label}</label>${type === 'select' ? `<select class="form-select" name="${key}">${(key === 'active_semester' ? [['Ganjil', 'Ganjil'], ['Genap', 'Genap']] : [['0', 'Tidak strict'], ['1', 'Strict']]).map(([v, l]) => `<option value="${v}" ${String(settings[key]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>` : `<input class="form-control" name="${key}" type="${type}" value="${htmlSafe(settings[key])}" ${['geofence_latitude', 'geofence_longitude'].includes(key) ? 'step="any" inputmode="decimal"' : ['attendance_gps_accuracy_meters', 'journal_gps_accuracy_meters'].includes(key) ? 'min="1" max="100" step="1" inputmode="numeric"' : ''} ${['geofence_latitude', 'geofence_longitude'].includes(key) ? '' : 'required'}>`}</div>`).join('')}<div class="col-sm-12 form-span-all"><p class="form-text">Koordinat boleh dikosongkan jika belum diatur. Jika mengubah lokasi, isi latitude dan longitude bersama-sama.</p></div><div class="col-sm-12 form-span-all"><section class="border rounded p-3"><h2 class="h6 mb-1">Jadwal presensi harian</h2><p class="small text-secondary mb-3">Sebelum jam awal masuk, tombol absen belum bisa digunakan. Setelah batas masuk dihitung terlambat. Pulang sebelum awal atau setelah akhir jadwal tetap tercatat dengan status khusus dan wajib disertai alasan.</p><div class="table-responsive"><table class="table table-sm align-middle mb-0" style="min-width: 780px"><thead><tr><th>Hari</th><th>Awal masuk</th><th>Batas terlambat</th><th>Awal pulang</th><th>Akhir pulang</th></tr></thead><tbody>${scheduleRows}</tbody></table></div></section></div><div class="col-sm-12 form-span-all"><div class="alert alert-warning small">Status koordinat: <strong>${String(settings.geofence_location_verified) === '1' ? 'terverifikasi' : 'belum terverifikasi'}. </strong>Jika Anda telah memeriksa lokasi sekolah secara langsung, centang konfirmasi berikut.</div><label class="form-check"><input class="form-check-input" name="confirm_geofence_location" type="checkbox"><span class="form-check-label">Saya sudah memverifikasi koordinat lokasi sekolah</span></label></div><div class="col-sm-12 form-actions"><button class="btn btn-primary" type="submit">Simpan pengaturan</button></div></div></form>`);
+        setFeature('Pengaturan Sekolah', `<form class="admin-form" id="settingsForm" novalidate><div id="settingsFeedback" class="alert d-none" role="alert" aria-live="polite"></div><div class="row g-3 admin-form-grid">${fields.map(([key, label, type]) => `<div class="col-sm-12"><label class="form-label">${label}</label>${type === 'select' ? `<select class="form-select" name="${key}">${(key === 'active_semester' ? [['Ganjil', 'Ganjil'], ['Genap', 'Genap']] : [['0', 'Tidak strict'], ['1', 'Strict']]).map(([v, l]) => `<option value="${v}" ${String(settings[key]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>` : `<input class="form-control" name="${key}" type="${type}" value="${htmlSafe(settings[key])}" ${['geofence_latitude', 'geofence_longitude'].includes(key) ? 'step="any" inputmode="decimal"' : ['attendance_gps_accuracy_meters', 'journal_gps_accuracy_meters'].includes(key) ? 'min="1" max="100" step="1" inputmode="numeric"' : ''} ${['geofence_latitude', 'geofence_longitude'].includes(key) ? '' : 'required'}>`}</div>`).join('')}<div class="col-sm-12 form-span-all"><p class="form-text">Koordinat boleh dikosongkan jika belum diatur. Jika mengubah lokasi, isi latitude dan longitude bersama-sama.</p></div><div class="col-sm-12 form-span-all"><section class="border rounded p-3"><h2 class="h6 mb-1">Jadwal presensi harian</h2><p class="small text-secondary mb-3">Sebelum jam awal masuk, tombol absen belum bisa digunakan. Setelah batas masuk dihitung terlambat. Pulang sebelum awal atau setelah akhir jadwal tetap tercatat dengan status khusus dan wajib disertai alasan.</p><div class="table-responsive"><table class="table table-sm align-middle mb-0" style="min-width: 780px"><thead><tr><th>Hari</th><th>Awal masuk</th><th>Batas terlambat</th><th>Awal pulang</th><th>Akhir pulang</th></tr></thead><tbody>${scheduleRows}</tbody></table></div></section></div><div class="col-sm-12 form-span-all"><div class="alert alert-warning small">Status koordinat: <strong>${String(settings.geofence_location_verified) === '1' ? 'terverifikasi' : 'belum terverifikasi'}. </strong>Jika Anda telah memeriksa lokasi sekolah secara langsung, centang konfirmasi berikut.</div><label class="form-check"><input class="form-check-input" name="confirm_geofence_location" type="checkbox"><span class="form-check-label">Saya sudah memverifikasi koordinat lokasi sekolah</span></label></div><div class="col-sm-12 form-actions"><button class="btn btn-primary" type="submit">Simpan pengaturan</button></div></div></form><section class="border rounded p-3 mt-4"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h2 class="h5 mb-1">Periode Nonaktif Aktivitas Sekolah</h2><p class="small text-secondary mb-0">Jadwalkan kapan presensi dan/atau jurnal mengajar tidak diwajibkan. Periode berlaku inklusif pada tanggal mulai dan selesai.</p></div></div><div id="activitySuspensionList" class="list-group mb-3">${suspensionRows || '<div class="list-group-item small text-secondary">Belum ada periode nonaktif.</div>'}</div><form id="activitySuspensionForm" class="border rounded p-3"><input type="hidden" name="id"><h3 class="h6" id="activitySuspensionFormTitle">Tambah periode nonaktif</h3><div class="row g-2"><div class="col-12"><label class="form-label" for="suspensionName">Nama periode</label><input class="form-control" id="suspensionName" name="name" maxlength="160" required placeholder="Contoh: Asesmen Akhir Semester"></div><div class="col-12"><label class="form-label" for="suspensionDescription">Keterangan (opsional)</label><textarea class="form-control" id="suspensionDescription" name="description" rows="2" maxlength="2000"></textarea></div><div class="col-md-6"><label class="form-label" for="suspensionStart">Tanggal mulai</label><input class="form-control" id="suspensionStart" name="starts_on" type="date" required></div><div class="col-md-6"><label class="form-label" for="suspensionEnd">Tanggal selesai</label><input class="form-control" id="suspensionEnd" name="ends_on" type="date" required></div><div class="col-12"><div class="form-label mb-1">Aktivitas yang dinonaktifkan</div><label class="form-check"><input class="form-check-input" type="checkbox" name="disable_attendance" checked><span class="form-check-label">Presensi guru (masuk dan pulang)</span></label><label class="form-check"><input class="form-check-input" type="checkbox" name="disable_journals"><span class="form-check-label">Jurnal mengajar (pengisian dan finalisasi)</span></label></div><div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" name="is_active" checked><span class="form-check-label">Periode aktif</span></label></div><div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit" id="saveActivitySuspension">Simpan periode</button><button class="btn btn-outline-secondary" type="button" id="cancelActivitySuspension" hidden>Batal ubah</button></div><div class="col-12"><div id="activitySuspensionFeedback" class="small" role="status" aria-live="polite"></div></div></div></form></section>`);
         const settingsFeedback = $('settingsFeedback');
         const showSettingsError = (message) => {
             settingsFeedback.textContent = message || 'Pengaturan gagal disimpan. Periksa data dan coba lagi.';
@@ -1673,6 +1675,84 @@ renderStudentPage();
                 showSettingsError(error.message);
             }
         });
+
+        const suspensionForm = $('activitySuspensionForm');
+        const suspensionFeedback = $('activitySuspensionFeedback');
+        const resetSuspensionForm = () => {
+            suspensionForm.reset();
+            suspensionForm.elements.id.value = '';
+            suspensionForm.elements.disable_attendance.checked = true;
+            suspensionForm.elements.disable_journals.checked = false;
+            suspensionForm.elements.is_active.checked = true;
+            $('activitySuspensionFormTitle').textContent = 'Tambah periode nonaktif';
+            $('saveActivitySuspension').textContent = 'Simpan periode';
+            $('cancelActivitySuspension').hidden = true;
+            suspensionFeedback.textContent = '';
+        };
+        suspensionForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!suspensionForm.reportValidity()) return;
+            const formData = new FormData(suspensionForm);
+            const id = formData.get('id');
+            const payload = {
+                name: formData.get('name'),
+                description: formData.get('description') || null,
+                starts_on: formData.get('starts_on'),
+                ends_on: formData.get('ends_on'),
+                disable_attendance: formData.has('disable_attendance'),
+                disable_journals: formData.has('disable_journals'),
+                is_active: formData.has('is_active'),
+            };
+            if (!payload.disable_attendance && !payload.disable_journals) {
+                suspensionFeedback.textContent = 'Pilih minimal satu aktivitas yang akan dinonaktifkan.';
+                suspensionFeedback.className = 'text-danger';
+                return;
+            }
+            try {
+                await api(id ? `/api/v1/admin/activity-suspensions/${id}` : '/api/v1/admin/activity-suspensions', {
+                    method: id ? 'PATCH' : 'POST', body: payload,
+                });
+                showToast(id ? 'Periode nonaktif diperbarui.' : 'Periode nonaktif ditambahkan.');
+                openSettings();
+            } catch (error) {
+                suspensionFeedback.textContent = error.message;
+                suspensionFeedback.className = 'text-danger';
+            }
+        });
+        $('cancelActivitySuspension').addEventListener('click', resetSuspensionForm);
+        $('activitySuspensionList').querySelectorAll('[data-suspension-edit]').forEach((button) => button.addEventListener('click', () => {
+            const item = (suspensionResult.data || []).find((entry) => String(entry.id) === button.dataset.suspensionEdit);
+            if (!item) return;
+            suspensionForm.elements.id.value = item.id;
+            suspensionForm.elements.name.value = item.name;
+            suspensionForm.elements.description.value = item.description || '';
+            suspensionForm.elements.starts_on.value = String(item.starts_on).slice(0, 10);
+            suspensionForm.elements.ends_on.value = String(item.ends_on).slice(0, 10);
+            suspensionForm.elements.disable_attendance.checked = Boolean(item.disable_attendance);
+            suspensionForm.elements.disable_journals.checked = Boolean(item.disable_journals);
+            suspensionForm.elements.is_active.checked = Boolean(item.is_active);
+            $('activitySuspensionFormTitle').textContent = 'Ubah periode nonaktif';
+            $('saveActivitySuspension').textContent = 'Simpan perubahan';
+            $('cancelActivitySuspension').hidden = false;
+            suspensionForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }));
+        $('activitySuspensionList').querySelectorAll('[data-suspension-toggle]').forEach((button) => button.addEventListener('click', async () => {
+            const item = (suspensionResult.data || []).find((entry) => String(entry.id) === button.dataset.suspensionToggle);
+            if (!item) return;
+            try {
+                await api(`/api/v1/admin/activity-suspensions/${item.id}`, { method: 'PATCH', body: { is_active: !item.is_active } });
+                showToast(item.is_active ? 'Periode dinonaktifkan.' : 'Periode diaktifkan.');
+                openSettings();
+            } catch (error) { showToast(error.message); }
+        }));
+        $('activitySuspensionList').querySelectorAll('[data-suspension-delete]').forEach((button) => button.addEventListener('click', async () => {
+            if (!window.confirm('Hapus periode nonaktif ini?')) return;
+            try {
+                await api(`/api/v1/admin/activity-suspensions/${button.dataset.suspensionDelete}`, { method: 'DELETE' });
+                showToast('Periode nonaktif dihapus.');
+                openSettings();
+            } catch (error) { showToast(error.message); }
+        }));
     }
 
     // Menangani routing modul berdasarkan permission dan key menu yang dipilih dari user dashboard.
