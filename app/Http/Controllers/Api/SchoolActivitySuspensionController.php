@@ -60,7 +60,7 @@ class SchoolActivitySuspensionController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:160'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'starts_on' => ['sometimes', 'required', 'date'],
-            'ends_on' => ['sometimes', 'required', 'date', 'after_or_equal:starts_on'],
+            'ends_on' => ['sometimes', 'required', 'date'],
             'disable_attendance' => ['sometimes', 'required', 'boolean'],
             'disable_journals' => ['sometimes', 'required', 'boolean'],
             'is_active' => ['sometimes', 'required', 'boolean'],
