@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\HariLibur;
 use App\Models\PengajuanIzin;
+use App\Models\SchoolActivitySuspension;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
 
