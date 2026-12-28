@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\TeacherAttendanceRejectedNotification;
 use App\Notifications\TeacherAttendanceCorrectionResultNotification;
 use App\Services\HaversineService;
+use App\Services\SchoolActivityService;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
