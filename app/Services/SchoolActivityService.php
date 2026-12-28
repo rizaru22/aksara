@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\SchoolActivitySuspension;
-use Carbon\\CarbonInterface;
-use Illuminate\\Support\\Collection;
+use App\Models\SchoolActivitySuspension;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 
 class SchoolActivityService
 {
@@ -50,7 +50,7 @@ class SchoolActivityService
 
         $label = $activity === 'attendance' ? 'Presensi' : 'Jurnal mengajar';
         $reasonKey = $activity === 'attendance' ? 'attendance_reason' : 'journals_reason';
-        throw \\Illuminate\\Validation\\ValidationException::withMessages([
+        throw \Illuminate\Validation\ValidationException::withMessages([
             $activity => $label.' sedang dinonaktifkan karena '.$status[$reasonKey].'.',
         ]);
     }
