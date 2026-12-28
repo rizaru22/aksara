@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\PushSubscriptionController;
 use App\Http\Controllers\Api\ProfilePhotoController;
 use App\Http\Controllers\Api\SubstituteTeacherController;
 use App\Http\Controllers\Api\StudentManagementController;
+use App\Http\Controllers\Api\SchoolActivitySuspensionController;
 use App\Http\Controllers\Api\TeacherAttendanceController;
 use App\Http\Controllers\Api\TeacherScheduleController;
 use App\Http\Controllers\Api\WaliKelasController;
