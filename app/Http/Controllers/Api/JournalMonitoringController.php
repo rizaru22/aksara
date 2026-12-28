@@ -86,11 +86,13 @@ class JournalMonitoringController extends Controller
         // [ kelas_id => jumlah_siswa ]
         $siswaCounts = collect();
         if (!empty($kelasIds)) {
-            $siswaCounts = DB::table('siswas')
-                ->whereIn('kelas_id', $kelasIds)
-                ->select('kelas_id', DB::raw('count(*) as total'))
-                ->groupBy('kelas_id')
-                ->pluck('total', 'kelas_id');
+            $siswaCounts = DB::table('penempatan_siswas as ps')
+                ->join('kelas as k', 'k.id', '=', 'ps.kelas_id')
+                ->whereColumn('ps.tahun_ajaran_id', 'k.tahun_ajaran_id')
+                ->whereIn('ps.kelas_id', $kelasIds)
+                ->select('ps.kelas_id', DB::raw('count(*) as total'))
+                ->groupBy('ps.kelas_id')
+                ->pluck('total', 'ps.kelas_id');
         }
 
         // --- Build response data + compute summary ---
@@ -236,7 +238,11 @@ class JournalMonitoringController extends Controller
         $kelasId     = $jadwal?->kelas_id;
 
         $totalSiswa  = $kelasId
-            ? (int) DB::table('siswas')->where('kelas_id', $kelasId)->count()
+            ? (int) DB::table('penempatan_siswas as ps')
+                ->join('kelas as k', 'k.id', '=', 'ps.kelas_id')
+                ->where('ps.kelas_id', $kelasId)
+                ->whereColumn('ps.tahun_ajaran_id', 'k.tahun_ajaran_id')
+                ->count()
             : 0;
 
         $presensiCount = $jurnalMengajar->presensiSiswas->count();

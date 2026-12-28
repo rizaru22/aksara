@@ -528,6 +528,72 @@ class TeacherAttendanceController extends Controller
     }
 
     /**
+     * Moderasi beberapa sesi presensi sekaligus.
+     * Semua item diproses atomik agar tidak ada keputusan massal yang tersimpan setengah jalan.
+     */
+    public function bulkReview(Request $request)
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'in:APPROVED,REJECTED'],
+            'note' => ['nullable', 'string', 'max:2000'],
+            'items' => ['required', 'array', 'min:1', 'max:100'],
+            'items.*.id' => ['required', 'integer', 'exists:absensis,id'],
+            'items.*.session' => ['required', 'in:masuk,pulang'],
+        ]);
+
+        $reviewed = DB::transaction(function () use ($request, $data): array {
+            $result = [];
+            foreach ($data['items'] as $item) {
+                $absensi = Absensi::query()->lockForUpdate()->findOrFail($item['id']);
+                $column = $item['session'] === 'masuk'
+                    ? 'status_verifikasi_masuk'
+                    : 'status_verifikasi_pulang';
+
+                if (! in_array($absensi->{$column}, ['PENDING', 'FLAGGED'], true)) {
+                    throw ValidationException::withMessages([
+                        'items' => "Presensi #{$absensi->id} sesi {$item['session']} sudah ditinjau atau tidak menunggu verifikasi. Tidak ada perubahan yang disimpan.",
+                    ]);
+                }
+
+                $absensi->forceFill([
+                    $column => $data['decision'],
+                    'catatan_admin' => $data['note'] ?? null,
+                    'approved_by' => $request->user()->id,
+                ])->save();
+
+                $result[] = ['attendance' => $absensi, 'session' => $item['session']];
+            }
+
+            return $result;
+        });
+
+        if ($data['decision'] === 'REJECTED') {
+            foreach ($reviewed as $entry) {
+                try {
+                    $absensi = $entry['attendance'];
+                    $absensi->user?->notify(new TeacherAttendanceRejectedNotification(
+                        $entry['session'],
+                        Carbon::parse($absensi->tanggal)->format('d/m/Y'),
+                        "attendance-rejected-{$absensi->id}-{$entry['session']}",
+                    ));
+                } catch (Throwable $exception) {
+                    Log::warning('Could not send bulk attendance rejection push notification.', [
+                        'absensi_id' => $entry['attendance']->id,
+                        'session' => $entry['session'],
+                        'exception' => $exception->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        return response()->json([
+            'message' => count($reviewed).' sesi presensi berhasil '.($data['decision'] === 'APPROVED' ? 'disetujui.' : 'ditolak.'),
+            'reviewed_count' => count($reviewed),
+            'decision' => $data['decision'],
+        ]);
+    }
+
+    /**
      * Endpoint GET /api/v1/teacher/attendance/{absensi}/photo/{session}.
      * Menyediakan dokumen foto presensi masuk atau pulang untuk kebutuhan review atau audit admin.
      */

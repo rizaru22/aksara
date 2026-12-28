@@ -60,6 +60,7 @@ Route::middleware('auth:sanctum')->prefix('v1')->group(function (): void {
     Route::post('/teacher/attendance/{absensi}/corrections', [TeacherAttendanceController::class, 'submitCorrection'])->middleware(['permission:absen-masuk|absen-pulang', 'throttle:5,1']);
     Route::get('/admin/flagged-attendances', [TeacherAttendanceController::class, 'flagged'])->middleware('permission:review-absensi-flagged');
     Route::post('/admin/flagged-attendances/{absensi}/review', [TeacherAttendanceController::class, 'review'])->middleware('permission:review-absensi-flagged');
+    Route::post('/admin/flagged-attendances/bulk-review', [TeacherAttendanceController::class, 'bulkReview'])->middleware('permission:review-absensi-flagged');
     Route::get('/admin/flagged-attendances/{absensi}/photo/{session}', [TeacherAttendanceController::class, 'photo'])->middleware('permission:review-absensi-flagged');
     Route::get('/admin/attendance-corrections', [TeacherAttendanceController::class, 'corrections'])->middleware('permission:review-absensi-flagged');
     Route::post('/admin/attendance-corrections/{attendanceCorrection}/review', [TeacherAttendanceController::class, 'reviewCorrection'])->middleware('permission:review-absensi-flagged');
