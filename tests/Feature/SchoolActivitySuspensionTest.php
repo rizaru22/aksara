@@ -1,16 +1,16 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\SchoolActivitySuspension;
-use App\\Models\\Setting;
-use App\\Models\\User;
-use App\\Services\\SchoolActivityService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Validation\\ValidationException;
-use Spatie\\Permission\\Models\\Permission;
-use Spatie\\Permission\\Models\\Role;
-use Tests\\TestCase;
+use App\Models\SchoolActivitySuspension;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\SchoolActivityService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
 
 class SchoolActivitySuspensionTest extends TestCase
 {
@@ -66,7 +66,7 @@ class SchoolActivitySuspensionTest extends TestCase
             'latitude' => 0,
             'longitude' => 0,
             'accuracy' => 5,
-            'photo' => \\Illuminate\\Http\\UploadedFile::fake()->image('attendance.jpg', 1200, 800),
+            'photo' => \Illuminate\Http\UploadedFile::fake()->image('attendance.jpg', 1200, 800),
             'liveness_type' => 'BLINK',
         ])->assertUnprocessable();
 
