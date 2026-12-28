@@ -23,7 +23,7 @@ use Throwable;
 
 class TeacherPushReminderService
 {
-    public function sendDueReminders(SchoolActivityService $activities): array
+    public function sendDueReminders(): array
     {
         if (! config('webpush.vapid.public_key') || ! config('webpush.vapid.private_key')) {
             return ['sent' => 0, 'skipped' => 'VAPID keys are not configured.'];
@@ -34,7 +34,7 @@ class TeacherPushReminderService
             return ['sent' => 0, 'skipped' => 'School holiday.'];
         }
 
-        $activityStatus = $activities->statusForDate($now);
+        $activityStatus = app(SchoolActivityService::class)->statusForDate($now);
 
         $recipients = User::query()
             ->role(['guru', 'tendik', 'admin', 'kepsek', 'kurikulum'])
