@@ -242,6 +242,8 @@ class TeacherAttendanceController extends Controller
      */
     public function checkOut(Request $request, HaversineService $distance)
     {
+        $now = now(config('app.timezone'));
+        app(SchoolActivityService::class)->assertEnabled('attendance', $now);
         $validated = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
