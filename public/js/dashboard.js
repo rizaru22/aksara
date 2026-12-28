@@ -180,6 +180,7 @@
             return;
         }
         const holidayLabel = meta.hari_libur?.jenis === 'MINGGU' ? 'Hari Minggu' : meta.hari_libur?.jenis.replaceAll('_', ' ');
+        const suspensionNote = meta.activity_suspension?.journals_disabled ? `<div class="alert alert-info mb-0">Jurnal mengajar dinonaktifkan: ${htmlSafe(meta.activity_suspension.journals_reason || 'periode nonaktif sekolah')}.</div>` : '';
         const holidayNote = meta.hari_libur ? `<div class="alert alert-info mb-0">${htmlSafe(meta.hari_libur.nama)} · ${htmlSafe(holidayLabel)}. Tidak ada sesi mengajar hari ini.</div>` : '';
         const list = rows.length ? `<div class="list-group">${rows.map((schedule) => {
             const isOwner = Number(schedule.user_id) === Number(activeUser?.id);
@@ -195,7 +196,7 @@
             return `<article class="list-group-item"><div class="d-flex justify-content-between gap-2"><strong>${htmlSafe(schedule.kelas?.nama_kelas)} · ${htmlSafe(schedule.mata_pelajaran?.nama_mapel)}</strong><span class="small">${htmlSafe(schedule.jam_mulai)}–${htmlSafe(schedule.jam_selesai)}</span></div><div class="small text-secondary">${htmlSafe(schedule.hari)} · Siklus ${htmlSafe(schedule.siklus_minggu || 'Mingguan')}</div>${schedule.substitute_active ? `<div class="alert alert-info mt-2 mb-0 small"><i class="bi bi-person-badge"></i> Mengajar pengganti: ${htmlSafe(schedule.substitute_teacher?.nama || 'Guru pengganti')}</div>` : ''}${schedule.kbm_ditangguhkan ? `<div class="alert alert-warning mt-2 mb-0 small">KBM ditangguhkan: ${htmlSafe(schedule.agenda_pengganti)}</div>` : `<div class="d-flex flex-wrap align-items-center justify-content-end gap-1 mt-2">${renderJournalAction(schedule)}${substituteAction}</div>`}</article>`;
         }).join('')}</div>` : '<div class="card"><div class="card-body text-center text-secondary">Tidak ada jadwal untuk tanggal dan siklus ini.</div></div>';
         const headerToolbar = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div class="alert alert-info small mb-0 py-2 flex-grow-1">${htmlSafe(meta.hari)} · ${htmlSafe(formatTanggal(meta.tanggal))} · ${htmlSafe(meta.tahun_ajaran)} / ${htmlSafe(meta.semester)} · Siklus ${htmlSafe(meta.siklus_minggu)}</div><button class="btn btn-outline-secondary btn-sm" id="btnMySubstitutes"><i class="bi bi-person-lines-fill"></i> Riwayat Pengganti</button></div>`;
-        setFeature('Jadwal & E-Jurnal Hari Ini', `${headerToolbar}${holidayNote || list}`);
+        setFeature('Jadwal & E-Jurnal Hari Ini', `${headerToolbar}${suspensionNote}${holidayNote || list}`);
         $('btnMySubstitutes')?.addEventListener('click', openMySubstituteRequests);
         document.querySelectorAll('[data-journal]').forEach((button) => button.addEventListener('click', () => {
             const schedule = rows.find((item) => String(item.id) === button.dataset.journal);
