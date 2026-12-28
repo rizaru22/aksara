@@ -30,22 +30,32 @@ class AttendanceReportController extends Controller
         $attendance = Absensi::query()->where('user_id', $userId)
             ->whereBetween('tanggal', [$from, $to])->get()->keyBy(fn (Absensi $item) => substr((string) $item->tanggal, 0, 10));
         $holidays = HariLibur::query()->whereBetween('tanggal', [$from, $to])->get()->keyBy(fn (HariLibur $item) => $item->tanggal->toDateString());
+        $suspensions = SchoolActivitySuspension::query()
+            ->where('is_active', true)
+            ->whereDate('starts_on', '<=', $to)
+            ->whereDate('ends_on', '>=', $from)
+            ->get();
         $leaves = PengajuanIzin::query()->where('user_id', $userId)
             ->where('status_approval', 'APPROVED')
             ->whereDate('tanggal_mulai', '<=', $to)
             ->whereDate('tanggal_selesai', '>=', $from)
             ->orderByDesc('updated_at')->get();
 
-        $rows = collect(CarbonPeriod::create($from, $to))->map(function ($date) use ($attendance, $holidays, $leaves): array {
+        $rows = collect(CarbonPeriod::create($from, $to))->map(function ($date) use ($attendance, $holidays, $leaves, $suspensions): array {
             $key = $date->toDateString();
             $record = $attendance->get($key);
             $holiday = $holidays->get($key);
             if (! $holiday && $date->isSunday()) {
                 $holiday = (object) ['nama' => 'Hari Minggu', 'jenis' => 'MINGGU'];
             }
+            $suspension = $suspensions->first(fn (SchoolActivitySuspension $item) => $item->starts_on->toDateString() <= $key && $item->ends_on->toDateString() >= $key && $item->disable_attendance);
             $leave = $leaves->first(fn (PengajuanIzin $item) => $item->tanggal_mulai <= $key && $item->tanggal_selesai >= $key);
 
-            if ($holiday) {
+            if ($suspension) {
+                $status = 'NONAKTIF';
+                $detail = $suspension->name;
+                $jenis = null;
+            } elseif ($holiday) {
                 $status = 'LIBUR';
                 $detail = $holiday->nama;
                 $jenis = $holiday->jenis;
